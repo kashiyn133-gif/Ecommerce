@@ -384,6 +384,7 @@ python src/clean.py        # creates data/interim/orders_clean.csv + docs/cleani
 - Rules DQ-01 to DQ-13: `docs/data_quality_audit.md`
 - Validation evidence (row reconciliation, rule counts, IQR calculation): `docs/cleaning_validation.md`
 - Column-by-column description of the cleaned dataset: `docs/orders_clean_schema.md`
+- Expected output of `python src/clean.py`: 99,441 rows saved, 0 lost or duplicated, 2,186 orders with a quality issue
 - Team decisions (e.g. DQ-10 latest-review rule): `docs/decisions_log.md`
 - Audit notebook and EDA: `notebooks/00_data_audit.ipynb`, `notebooks/01_eda.ipynb` (charts in `reports/figures/`)
 
