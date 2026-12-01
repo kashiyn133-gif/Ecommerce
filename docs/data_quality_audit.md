@@ -126,6 +126,7 @@ From the project root, with the virtual environment active:
 ```bash
 python src/verify_raw.py   # 1. raw files match the audited fingerprints (all OK, exit code 0)
 python src/clean.py        # 2. writes data/interim/orders_clean.csv, docs/cleaning_validation.md, docs/orders_clean_schema.md
+python src/test_clean.py   # 3. 9 consistency checks on the cleaned file (all PASS on 99,441 orders)
 ```
 
 - All paths are relative to the project root and use `/`, so the same commands work on Windows, macOS and Linux.
