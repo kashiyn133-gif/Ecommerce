@@ -1,0 +1,7 @@
+kpi,filter_setting,python_value,power_bi_value
+On-time rate,No filter,93.22690992,93.23
+Cancellation rate,No filter,0.62851339,0.63
+Average delay,No filter,-11.87588888,-11.88
+On-time rate,Customer state = AL,78.58942065,78.59
+On-time rate,Purchase month = 2018-03,81.03669856,81.04
+On-time rate,Order status = delivered,93.22690992,93.23
