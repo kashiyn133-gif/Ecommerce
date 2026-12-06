@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import pandas as pd
 import matplotlib.pyplot as plt
-from kpi import prepare_order_metrics, headline_kpis
+from m4_m6_metrics import prepare_order_metrics, headline_kpis
 ROOT=Path(__file__).resolve().parents[1]
 RAW,INTERIM,PROCESSED=ROOT/"data/raw",ROOT/"data/interim",ROOT/"data/processed"
 FIGURES,DOCS,REPORTS,NOTEBOOKS=ROOT/"reports/figures",ROOT/"docs",ROOT/"reports",ROOT/"notebooks"

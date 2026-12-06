@@ -1,6 +1,6 @@
 from pathlib import Path
 import pandas as pd
-from kpi import prepare_order_metrics
+from m4_m6_metrics import prepare_order_metrics
 ROOT=Path(__file__).resolve().parents[1]
 RAW,INTERIM,OUT=ROOT/"data/raw",ROOT/"data/interim",ROOT/"data/processed/m4_m6_order_level.csv"
 orders=prepare_order_metrics(pd.read_csv(INTERIM/"orders_clean.csv",low_memory=False))
