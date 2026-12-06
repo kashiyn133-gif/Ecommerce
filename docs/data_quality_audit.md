@@ -49,6 +49,8 @@ All 13 rules are implemented in `src/clean.py`. "Source rows affected" is counte
 
 DQ-11 to DQ-13 are product/item problems. Because the cleaned dataset is one row per order, an order is flagged when **at least one** of its items is affected, and the `items_*` count columns say how many.
 
+**DQ-06 in the KPIs (decided by M3):** DQ-06 flags 1,359 orders in total, but only **1,185** are inside the processing-time KPI (KPI 2) population. The other 174 are excluded from KPI 2 anyway: 9 are not delivered and 165 already fail DQ-05 (carrier date before purchase). DQ-06 is a timing problem between **approval** and carrier handover, while KPI 2 measures **purchase** to carrier handover, so these 1,185 orders are **kept** in KPI 2. Excluding them would change average processing time by only about 0.02 days (3.2349 vs 3.2557 days). Details: `docs/kpi_definitions_m3.md` (section 1) and `reports/tables/processing_sensitivity_dq06.csv`.
+
 ## 3. Checks Passed (no action needed)
 
 | Check | Result |
@@ -143,6 +145,7 @@ python src/test_clean.py   # 3. 9 consistency checks on the cleaned file (all PA
 | 1.0 | 21 Nov 2026 | First audit: rules DQ-01 to DQ-10, `clean.py`, cleaned dataset, EDA charts |
 | 1.1 | 22 Nov 2026 | After M1 review: relative-path checksums and `verify_raw.py`; DQ-11 to DQ-13 implemented; validation report; review fallback rule; schema doc; cleaning stops if raw data or validation fails; output validated in a temporary file before publishing |
 | 1.2 | 26 Nov 2026 | DQ-10 rating rule confirmed by M3: latest review per order (`review_score_latest`); `review_score_mean` kept for sensitivity checks |
+| 1.3 | 6 Dec 2026 | DQ-06 explained for KPI use: 1,185 of 1,359 flagged orders are in KPI 2 and are kept (M3 decision); `test_clean.py` added to the reproduce steps |
 
 ## 8. Notes and Limitations
 
