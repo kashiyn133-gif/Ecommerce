@@ -1,0 +1,154 @@
+"""
+check_segments.py - M2 Data Quality Analyst (Week 3)
+====================================================
+Missing-data and low-volume checks on the segment KPI tables
+from M3 (reports/tables/segments_*.csv) and M4/M6
+(data/processed/m4_m6_segments.csv). Writes docs/segment_checks.md.
+
+For every segment table it reports:
+- how many orders are in a "missing" segment (unknown, no_items, empty)
+- how many segments are based on fewer than LOW_VOLUME orders
+- whether the segment counts add up to the expected total
+
+How to run (from the project root, with .venv active):
+    python src/build_m4_m6_outputs.py   # creates data/processed/m4_m6_segments.csv (M4/M6)
+    python src/check_segments.py
+"""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+TABLES = ROOT / "reports" / "tables"
+M46_FILE = ROOT / "data" / "processed" / "m4_m6_segments.csv"
+REPORT_FILE = ROOT / "docs" / "segment_checks.md"
+
+LOW_VOLUME = 30                                   # Team Work Guide example; recorded in docs/decisions_log.md
+MISSING_LABELS = {"unknown", "no_items", "", "unknown category", "no order item"}  # segment value not available
+ALL_ORDERS = 99_441                               # rows in orders_clean.csv (docs/cleaning_validation.md)
+DELIVERED_WITH_DATE = 96_470                      # delivered orders with a delivery date (DQ-08 population)
+
+
+def check_table(path):
+    """Return one summary dict for one segment table."""
+    df = pd.read_csv(path)
+    seg_col = df.columns[0]                                       # first column = segment name
+    is_rating = "delivery_group" in df.columns
+    n_col = "orders" if is_rating else "orders_used"              # orders actually behind the average
+    total_col = "total_eligible_orders" if is_rating else "orders_in_segment"
+
+    labels = df[seg_col].fillna("").astype(str).str.strip().str.lower()
+    missing = df[labels.isin(MISSING_LABELS)]
+    low = df[(df[n_col] < LOW_VOLUME) & ~labels.isin(MISSING_LABELS)]
+
+    row_name = (lambda r: f"{r[seg_col]} ({r['delivery_group']})") if is_rating else (lambda r: str(r[seg_col]))
+    return {
+        "file": path.name,
+        "segment": seg_col,
+        "rows": len(df),
+        "orders_total": int(df[total_col].sum()),
+        "orders_used": int(df[n_col].sum()),
+        "missing_orders": int(missing[total_col].sum()),
+        "missing_detail": ", ".join(f"`{row_name(r)}` {int(r[total_col]):,}" for _, r in missing.iterrows()),
+        "low_count": len(low),
+        "low_orders": int(low[n_col].sum()),
+        "low_detail": ", ".join(f"`{row_name(r)}` ({int(r[n_col])})" for _, r in low.sort_values(n_col).iterrows()),
+    }
+
+
+def check_m46(path):
+    """M4/M6 table: one file, one block per `dimension`; volume = eligible delivered orders."""
+    df = pd.read_csv(path)
+    results = []
+    for dim, d in df.groupby("dimension", sort=False):
+        labels = d["segment"].fillna("").astype(str).str.strip().str.lower()
+        missing = d[labels.isin(MISSING_LABELS)]
+        low = d[(d["eligible_delivered"] < LOW_VOLUME) & ~labels.isin(MISSING_LABELS)]
+        results.append({
+            "file": f"{path.name} [{dim}]",
+            "segment": dim,
+            "rows": len(d),
+            "orders_total": int(d["order_count"].sum()),
+            "orders_used": int(d["eligible_delivered"].sum()),
+            "missing_orders": int(missing["order_count"].sum()),
+            "missing_detail": ", ".join(f"`{r['segment']}` {int(r['order_count']):,}" for _, r in missing.iterrows()),
+            "low_count": len(low),
+            "low_orders": int(low["eligible_delivered"].sum()),
+            "low_detail": ", ".join(f"`{r['segment']}` ({int(r['eligible_delivered'])})"
+                                    for _, r in low.sort_values("eligible_delivered").iterrows()),
+        })
+    return results
+
+
+def expected(result):
+    """All orders for duration/processing tables; delivered orders with a delivery date for rating tables."""
+    return DELIVERED_WITH_DATE if result["file"].startswith("segments_") and "rating" in result["file"] else ALL_ORDERS
+
+
+def main():
+    files = sorted(TABLES.glob("segments_*.csv"))
+    if not files:
+        sys.exit("STOPPED: no reports/tables/segments_*.csv found. Run `git pull origin main` first.")
+    if not M46_FILE.exists():
+        sys.exit("STOPPED: data/processed/m4_m6_segments.csv not found. Run `python src/build_m4_m6_outputs.py` first.")
+
+    results = [check_table(f) for f in files] + check_m46(M46_FILE)
+
+    lines = [
+        "# Segment Checks: Missing Data and Low Volume (Week 3)",
+        "",
+        "*Generated automatically by `python src/check_segments.py`. Do not edit by hand; re-run the script instead.*",
+        "",
+        f"- **Input:** {len(files)} segment tables in `reports/tables/` (M3) and `data/processed/m4_m6_segments.csv` (M4/M6, "
+        "regenerated by `python src/build_m4_m6_outputs.py`)",
+        f"- **Low-volume threshold:** a segment is low volume if its average is based on fewer than **{LOW_VOLUME} orders** "
+        "(`orders_used` for duration/processing, `orders` for rating, `eligible_delivered` for M4/M6). "
+        "See `docs/decisions_log.md`.",
+        "- **Missing segment:** orders whose segment value is not available "
+        "(`unknown`, `no_items`, `Unknown category`, `No order item` or empty).",
+        "",
+        "## 1. Summary per table",
+        "",
+        "| Table | Segment | Rows | Orders in table | Orders used | Orders in missing segment | Low-volume segments | Orders in low-volume segments |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+        *[f"| `{r['file']}` | {r['segment']} | {r['rows']} | {r['orders_total']:,} | {r['orders_used']:,} | "
+          f"{r['missing_orders']:,} | {r['low_count']} | {r['low_orders']:,} |" for r in results],
+        "",
+        "## 2. Details",
+        "",
+    ]
+    for r in results:
+        if not r["missing_detail"] and not r["low_detail"]:
+            continue
+        lines += [f"### `{r['file']}`", ""]
+        if r["missing_detail"]:
+            lines.append(f"- Missing segment: {r['missing_detail']}")
+        if r["low_detail"]:
+            lines.append(f"- Below {LOW_VOLUME} orders ({r['low_count']}): {r['low_detail']}")
+        lines.append("")
+
+    lines += [
+        "## 3. Totals check",
+        "",
+        "Every order must be in exactly one segment, so the segment counts must add up to the KPI population.",
+        "",
+        "| Table | Orders in table | Expected | Result |",
+        "|---|---:|---:|---|",
+        *[f"| `{r['file']}` | {r['orders_total']:,} | {expected(r):,} | "
+          f"{'PASS' if r['orders_total'] == expected(r) else 'FAIL'} |" for r in results],
+        "",
+    ]
+    REPORT_FILE.write_text("\n".join(lines), encoding="utf-8")
+
+    flagged = sum(r["low_count"] for r in results)
+    failed = [r["file"] for r in results if r["orders_total"] != expected(r)]
+    print(f"Checked {len(results)} segment tables | low-volume segments: {flagged} | report: "
+          f"{REPORT_FILE.relative_to(ROOT).as_posix()}")
+    if failed:
+        sys.exit(f"Totals check FAILED for: {failed}")
+
+
+if __name__ == "__main__":
+    main()
