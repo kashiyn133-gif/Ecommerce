@@ -146,6 +146,8 @@ python src/test_clean.py   # 3. 9 consistency checks on the cleaned file (all PA
 | 1.1 | 22 Nov 2026 | After M1 review: relative-path checksums and `verify_raw.py`; DQ-11 to DQ-13 implemented; validation report; review fallback rule; schema doc; cleaning stops if raw data or validation fails; output validated in a temporary file before publishing |
 | 1.2 | 26 Nov 2026 | DQ-10 rating rule confirmed by M3: latest review per order (`review_score_latest`); `review_score_mean` kept for sensitivity checks |
 | 1.3 | 6 Dec 2026 | DQ-06 explained for KPI use: 1,185 of 1,359 flagged orders are in KPI 2 and are kept (M3 decision); `test_clean.py` added to the reproduce steps |
+| 1.4 | 11 Dec 2026 | Week 3 segment checks on 19 M3 and M4/M6 tables (`check_segments.py`, `docs/segment_checks.md`); section 9 lists what could mislead readers |
+
 
 ## 8. Notes and Limitations
 
@@ -154,3 +156,20 @@ python src/test_clean.py   # 3. 9 consistency checks on the cleaned file (all PA
 - **Timezone:** timestamps are kept as stored in the source (Brazil local time); no conversion applied.
 - **Source column misspellings:** `product_name_lenght` and `product_description_lenght` are misspelled in the original Olist data and left unchanged.
 - Flags describe data issues only. They do not imply causes of delivery performance.
+
+## 9. Segment Checks: What Could Mislead Readers (Week 3)
+
+Run with `python src/check_segments.py` on all 19 segment tables (15 from M3, 4 from M4/M6). Full counts: `docs/segment_checks.md`. Low-volume threshold: fewer than 30 orders behind an average or rate (decision D-03).
+
+**Totals reconcile.** All 19 tables PASS: every order is in exactly one segment (99,441 orders, or 96,470 delivered orders with a delivery date for rating tables).
+
+**What could mislead:**
+
+1. **Two different category definitions.** M3 assigns each order the category of its highest-priced item. M4/M6 use the category only if all items share it, otherwise `Mixed categories`. Category counts therefore differ between the two sets of tables (for example `fashion_childrens_clothes`: 7 delivered orders in M3, 5 in M4/M6; unknown category: 1,415 vs 1,389). The report and dashboard must use one definition and state which.
+2. **Missing category.** About 1,400 orders (1.4%) have no product category and 775 orders have no items at all. They are shown as `unknown` / `Unknown category` and `no_items` / `No order item`. These are real orders and must stay visible as their own segment, not be dropped or merged into another category.
+3. **Small categories.** 11 categories have fewer than 30 delivered orders (for example `security_and_services` with 2, `pc_gamer` with 7). One unusual order can move their average delivery time or on-time rate a lot, so they should not appear in "best" or "worst" category rankings.
+4. **Edge months.** 2016-09 and 2016-12 have only 1 delivered order each (2016-09 shows an average delivery time of 54.8 days from that single order), and 2018-09 and 2018-10 have 0 delivered orders because the data ends there. Monthly trend charts should start at 2017-01 and end at 2018-08, otherwise the line shows false spikes and drops.
+5. **Ratings for late orders in small states and categories.** Late orders are few in some states (AP 2, AC 3, AM 4, RR 5, RO 7, TO 27) and in 49 category groups. Rating gaps between on-time and late orders in these groups are not reliable.
+6. **Ratings do not cover every delivered order.** Rating tables include 96,470 delivered orders, but only 95,824 have a review score (646 without a review). This count should be stated next to any rating KPI.
+
+**Safe to compare:** region, customer state (delivery and processing time), and weekday segments all have at least 30 orders in every group.
